@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengenalan Pembelajaran — SMAN 17 Luwu Utara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700;9..144,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16233B;
+    --ink-soft:#243352;
+    --cream:#FBF6EA;
+    --cream-dim:#F1E9D8;
+    --marigold:#F2A93B;
+    --coral:#E9614F;
+    --sage:#6FA98A;
+    --slate:#4A5568;
+    --line: rgba(22,35,59,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%; width:100%;
+    background:#0B0F17;
+    font-family:'Plus Jakarta Sans', sans-serif;
+    color:var(--ink);
+    overflow:hidden;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+  body{ display:flex; align-items:center; justify-content:center; }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+  }
+  h1,h2,h3{ font-family:'Fraunces', serif; margin:0; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--coral);
+    font-weight:600;
+  }
+  /* Kanvas tetap 16:9 (1920x1080), diposisikan di tengah layar dan
+     diskalakan proporsional lewat JS agar rasio selalu terjaga di
+     papan interaktif / proyektor / layar apa pun. */
+  .deck{
+    position:absolute; top:50%; left:50%;
+    width:1920px; height:1080px;
+    transform-origin:center center;
+    box-shadow:0 40px 120px rgba(0,0,0,0.55);
+    background:var(--ink);
+  }
+
+  /* ---------- progress + counter + dots ---------- */
+  .progress-bar{
+    position:absolute; top:0; left:0; width:100%; height:6px;
+    background:rgba(255,255,255,0.08); z-index:50;
+  }
+  .progress-fill{
+    height:100%; width:14.28%;
+    background:linear-gradient(90deg, var(--marigold), var(--coral));
+    transition:width .5s cubic-bezier(.65,0,.35,1);
+  }
+  .slide-counter{
+    position:absolute; top:26px; right:40px; z-index:50;
+    font-family:'JetBrains Mono', monospace; font-size:1rem;
+    color:var(--ink); opacity:0.45; letter-spacing:0.05em;
+    transition:color .3s ease;
+  }
+  .deck.on-dark .slide-counter{ color:var(--cream); opacity:0.65; }
+  .dots{
+    position:absolute; bottom:38px; left:50%; transform:translateX(-50%);
+    display:flex; gap:12px; z-index:50;
+  }
+  .dot{
+    width:12px; height:12px; border-radius:50%;
+    background:rgba(22,35,59,0.16); cursor:pointer;
+    transition:all .3s ease; border:none; padding:0;
+  }
+  .dot.active{ background:var(--coral); width:34px; border-radius:7px; }
+  .deck.on-dark .dot{ background:rgba(255,255,255,0.25); }
+  .deck.on-dark .dot.active{ background:var(--marigold); }
+
+  .nav-btn{
+    position:absolute; bottom:40px;
+    display:flex; align-items:center; gap:10px;
+    padding:16px 30px; border-radius:100px;
+    font-family:'Plus Jakarta Sans', sans-serif; font-weight:700; font-size:1.05rem;
+    cursor:pointer; z-index:50; border:none;
+    transition:background .2s ease, transform .2s ease, opacity .2s ease;
+  }
+  .nav-btn .arrow{ font-size:1.25rem; line-height:1; }
+  .nav-btn:active{ transform:scale(0.94); }
+  .nav-btn.prev{ left:40px; } .nav-btn.next{ right:40px; }
+  .nav-btn:focus-visible{ outline:3px solid var(--coral); outline-offset:3px; }
+  .nav-btn[disabled]{ opacity:0.25; cursor:default; }
+
+  /* Tema terang (default): tombol gelap di atas latar krem */
+  .nav-btn.prev{ background:#fff; color:var(--ink); border:1.5px solid var(--line); box-shadow:0 6px 18px rgba(22,35,59,0.10); }
+  .nav-btn.prev:hover{ background:var(--cream-dim); }
+  .nav-btn.next{ background:var(--ink); color:var(--cream); box-shadow:0 10px 26px rgba(22,35,59,0.28); }
+  .nav-btn.next:hover{ background:var(--ink-soft); }
+
+  /* Tema gelap: dipicu lewat class .on-dark pada .deck saat slide aktif gelap */
+  .deck.on-dark .nav-btn.prev{ background:rgba(255,255,255,0.10); color:var(--cream); border:1.5px solid rgba(255,255,255,0.28); box-shadow:none; }
+  .deck.on-dark .nav-btn.prev:hover{ background:rgba(255,255,255,0.18); }
+  .deck.on-dark .nav-btn.next{ background:var(--marigold); color:var(--ink); box-shadow:0 10px 26px rgba(242,169,59,0.35); }
+  .deck.on-dark .nav-btn.next:hover{ background:#FFC463; }
+
+  /* ---------- slides ---------- */
+  .slide{
+    position:absolute; inset:0; width:100%; height:100%;
+    display:none; align-items:center;
+    padding: 90px 170px;
+    opacity:0; transform:translateY(24px);
+    transition:opacity .55s ease, transform .55s ease;
+  }
+  .slide.active{ display:flex; opacity:1; transform:translateY(0); }
+  .slide.light{ background:var(--cream); color:var(--ink); }
+  .slide.dark{ background:var(--ink); color:var(--cream); }
+
+  .container{ max-width:1180px; width:100%; margin:0 auto; }
+
+  /* ---------- COVER ---------- */
+  .cover-wrap{ display:flex; align-items:center; justify-content:space-between; gap:60px; width:100%; }
+  .cover-text{ flex:1.15; }
+  .cover-text .eyebrow{ color:var(--marigold); }
+  .cover-title{ font-size:4.6rem; font-weight:700; line-height:1.02; margin-top:16px; color:var(--cream); }
+  .cover-title em{ font-style:normal; color:var(--marigold); }
+  .cover-sub{ margin-top:22px; font-size:1.1rem; color:rgba(251,246,234,0.75); max-width:480px; line-height:1.6; }
+  .cover-credit{
+    margin-top:44px; padding-top:22px; border-top:1px solid rgba(255,255,255,0.15);
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .cover-credit .name{ font-family:'Fraunces', serif; font-size:1.15rem; color:var(--cream); }
+  .cover-credit .role{ font-size:0.85rem; color:rgba(251,246,234,0.55); }
+
+  .sunrise{ position:relative; width:340px; height:340px; flex-shrink:0; }
+  .sunrise .disc{
+    position:absolute; left:50%; top:62%; width:210px; height:210px; border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 35% 30%, #FFD98C, var(--marigold) 55%, var(--coral) 100%);
+    box-shadow:0 0 90px rgba(242,169,59,0.45);
+    animation:breathe 5s ease-in-out infinite;
+  }
+  @keyframes breathe{ 0%,100%{ transform:translate(-50%,-50%) scale(1);} 50%{ transform:translate(-50%,-50%) scale(1.045);} }
+  .sunrise .ray{
+    position:absolute; left:50%; top:62%; width:2px; height:150px;
+    background:linear-gradient(to top, rgba(242,169,59,0.55), transparent);
+    transform-origin:center 240px;
+  }
+  .sunrise .horizon{
+    position:absolute; left:0; right:0; bottom:28%; height:1px;
+    background:rgba(251,246,234,0.18);
+  }
+
+  /* ---------- content split ---------- */
+  .split{ display:flex; align-items:center; gap:64px; width:100%; }
+  .split .col-text{ flex:1.1; }
+  .split .col-visual{ flex:0.9; display:flex; justify-content:center; }
+  .content-heading{ font-size:2.7rem; margin-top:14px; font-weight:600; line-height:1.15; }
+  .content-body{ margin-top:20px; font-size:1.05rem; line-height:1.75; color:var(--slate); max-width:520px; }
+  .content-body strong{ color:var(--ink); }
+
+  .icon-card{
+    width:100%; max-width:340px; aspect-ratio:1/1; border-radius:28px;
+    background:var(--ink); position:relative; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .icon-card svg{ width:52%; height:52%; }
+
+  .fact-row{ display:flex; gap:14px; margin-top:30px; flex-wrap:wrap; }
+  .fact-chip{
+    border:1px solid var(--line); border-radius:100px; padding:9px 18px;
+    font-size:0.85rem; font-weight:600; color:var(--ink);
+    display:flex; align-items:center; gap:8px;
+  }
+  .fact-chip .num{ font-family:'JetBrains Mono', monospace; color:var(--coral); }
+
+  /* ---------- QUIZ ---------- */
+  .quiz-shell{ width:100%; display:flex; justify-content:center; }
+  .quiz-card{ width:100%; max-width:680px; }
+  .quiz-progress{ display:flex; gap:6px; margin-bottom:22px; }
+  .quiz-progress span{ height:4px; flex:1; border-radius:3px; background:var(--line); }
+  .quiz-progress span.done{ background:var(--coral); }
+  .q-text{ font-size:1.5rem; font-weight:600; margin-top:10px; line-height:1.4; }
+  .q-options{ margin-top:26px; display:flex; flex-direction:column; gap:12px; }
+  .q-opt{
+    text-align:left; padding:16px 20px; border-radius:14px;
+    border:1.5px solid var(--line); background:#fff; cursor:pointer;
+    font-family:inherit; font-size:1rem; color:var(--ink);
+    transition:border-color .2s ease, transform .15s ease, background .2s ease;
+  }
+  .q-opt:hover{ border-color:var(--coral); transform:translateX(4px); }
+  .q-opt:focus-visible{ outline:2px solid var(--coral); outline-offset:2px; }
+  .q-opt .tag{ font-family:'JetBrains Mono',monospace; color:var(--coral); margin-right:10px; font-weight:600; }
+
+  .quiz-result{ display:none; }
+  .quiz-result.show{ display:block; }
+  .quiz-question-wrap.hide{ display:none; }
+  .result-badge{
+    display:inline-flex; align-items:center; gap:10px;
+    padding:8px 18px; border-radius:100px; background:var(--ink); color:var(--cream);
+    font-family:'JetBrains Mono', monospace; font-size:0.75rem; letter-spacing:0.08em; text-transform:uppercase;
+  }
+  .result-title{ font-size:2.2rem; margin-top:18px; }
+  .result-desc{ margin-top:14px; font-size:1.03rem; color:var(--slate); line-height:1.7; max-width:560px; }
+  .result-tips{ margin-top:22px; display:flex; flex-direction:column; gap:10px; }
+  .result-tips li{ list-style:none; padding-left:26px; position:relative; color:var(--ink); }
+  .result-tips li::before{ content:"✦"; position:absolute; left:0; color:var(--coral); }
+  .retry-btn{
+    margin-top:26px; background:none; border:1.5px solid var(--ink); color:var(--ink);
+    padding:10px 20px; border-radius:100px; font-family:inherit; font-weight:600; cursor:pointer;
+    font-size:0.9rem; transition:background .2s ease, color .2s ease;
+  }
+  .retry-btn:hover{ background:var(--ink); color:var(--cream); }
+
+  /* ---------- TIPS FLIP CARDS ---------- */
+  .tips-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:16px; width:100%; margin-top:36px; }
+  .flip-card{ perspective:1200px; height:230px; }
+  .flip-inner{ position:relative; width:100%; height:100%; transition:transform .6s cubic-bezier(.65,0,.35,1); transform-style:preserve-3d; }
+  .flip-card.flipped .flip-inner{ transform:rotateY(180deg); }
+  .flip-face{
+    position:absolute; inset:0; backface-visibility:hidden; border-radius:18px;
+    padding:20px; display:flex; flex-direction:column; justify-content:space-between;
+    cursor:pointer;
+  }
+  .flip-front{ background:var(--ink); color:var(--cream); }
+  .flip-front .fnum{ font-family:'JetBrains Mono', monospace; color:var(--marigold); font-size:0.8rem; }
+  .flip-front .ftitle{ font-family:'Fraunces', serif; font-size:1.15rem; margin-top:auto; line-height:1.25; }
+  .flip-back{ background:var(--sage); color:var(--ink); transform:rotateY(180deg); font-size:0.9rem; line-height:1.55; }
+  .flip-back .fback-label{ font-family:'JetBrains Mono', monospace; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.08em; opacity:0.65; }
+  .tap-hint{ margin-top:14px; font-size:0.82rem; color:var(--slate); opacity:0.7; }
+
+  /* ---------- MOTIVASI ---------- */
+  .quote-wrap{ text-align:center; width:100%; max-width:820px; margin:0 auto; }
+  .quote-mark{ font-family:'Fraunces', serif; font-size:5rem; color:var(--coral); line-height:0.5; opacity:0.8; }
+  .quote-text{ font-family:'Fraunces', serif; font-size:2.5rem; font-weight:600; line-height:1.35; color:var(--cream); margin-top:8px; }
+  .quote-author{ margin-top:26px; font-family:'JetBrains Mono', monospace; font-size:0.85rem; color:var(--marigold); letter-spacing:0.05em; }
+  .quote-role{ font-size:0.8rem; color:rgba(251,246,234,0.55); margin-top:4px; }
+
+  /* ---------- CLOSING ---------- */
+  .closing-wrap{ text-align:center; width:100%; }
+  .closing-title{ font-size:3.4rem; color:var(--ink); }
+  .closing-sub{ margin-top:16px; font-size:1.05rem; color:var(--slate); max-width:560px; margin-left:auto; margin-right:auto; }
+  .closing-credit{ margin-top:48px; display:inline-flex; flex-direction:column; align-items:center; gap:4px; padding-top:26px; border-top:1px solid var(--line); }
+  .closing-credit .name{ font-family:'Fraunces', serif; font-size:1.3rem; }
+  .closing-credit .role{ font-size:0.85rem; color:var(--slate); }
+  .closing-credit .school{ font-size:0.8rem; color:var(--coral); font-weight:600; margin-top:6px; letter-spacing:0.03em; }
+
+  /* Catatan: tata letak tidak lagi bergantung pada @media, karena
+     seluruh kanvas 1920x1080 diskalakan secara proporsional lewat
+     JS (lihat fitStage) sehingga rasio & proporsi selalu terjaga
+     di layar/papan interaktif berapa pun ukurannya. */
+</style>
+</head>
+<body>
+
+<div class="deck">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="slide-counter" id="slideCounter">01 / 07</div>
+
+  <!-- 1. COVER -->
+  <section class="slide dark active" data-index="0">
+    <div class="container cover-wrap">
+      <div class="cover-text">
+        <div class="eyebrow">SMAN 17 Luwu Utara · Penyambutan Siswa Baru</div>
+        <h1 class="cover-title">Pengenalan<br><em>Pembelajaran</em></h1>
+        <p class="cover-sub">Babak baru dimulai hari ini. Sebelum melangkah lebih jauh, mari kenali dulu bagaimana caranya belajar dengan cara yang tepat, menyenangkan, dan tetap jadi diri sendiri.</p>
+        <div class="cover-credit">
+          <span class="name">Gr. La Ode Muhamad Rais Arifin, S.Pd</span>
+          <span class="role">Pemateri</span>
+        </div>
+      </div>
+      <div class="sunrise" aria-hidden="true">
+        <div class="horizon"></div>
+        <div class="disc"></div>
+        <div class="ray" style="transform:rotate(0deg)"></div>
+        <div class="ray" style="transform:rotate(30deg)"></div>
+        <div class="ray" style="transform:rotate(-30deg)"></div>
+        <div class="ray" style="transform:rotate(60deg)"></div>
+        <div class="ray" style="transform:rotate(-60deg)"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. APA ITU BELAJAR -->
+  <section class="slide light" data-index="1">
+    <div class="container split">
+      <div class="col-text">
+        <div class="eyebrow" style="color:var(--coral)">01 · Memahami Dasar</div>
+        <h2 class="content-heading">Apa sebenarnya arti "belajar"?</h2>
+        <p class="content-body">Belajar bukan sekadar menghafal isi buku untuk ujian. Belajar adalah proses <strong>perubahan diri</strong> — dari belum tahu menjadi tahu, dari belum bisa menjadi bisa, dari belum terbiasa menjadi terbiasa. Prosesnya terjadi lewat mendengar, membaca, mencoba, gagal, dan mencoba lagi.</p>
+        <p class="content-body">Di SMA, kalian tidak hanya belajar mata pelajaran — kalian juga belajar mengenal diri sendiri: cara berpikir, cara bekerja sama, dan cara bangkit saat menghadapi kesulitan.</p>
+        <div class="fact-row">
+          <div class="fact-chip"><span class="num">3</span> tahun perjalanan baru</div>
+          <div class="fact-chip"><span class="num">∞</span> kesempatan berkembang</div>
+        </div>
+      </div>
+      <div class="col-visual">
+        <div class="icon-card">
+          <svg viewBox="0 0 100 100" fill="none">
+            <path d="M15 35 L50 20 L85 35 L50 50 Z" stroke="#F2A93B" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M15 35 V60 C15 60 30 70 50 70 C70 70 85 60 85 60 V35" stroke="#FBF6EA" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="85" y1="35" x2="85" y2="58" stroke="#E9614F" stroke-width="2.5"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. TRANSISI KE SMA -->
+  <section class="slide light" data-index="2">
+    <div class="container split">
+      <div class="col-visual" style="order:1">
+        <div class="icon-card">
+          <svg viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="34" stroke="#F2A93B" stroke-width="2.5"/>
+            <path d="M50 24 V50 L68 62" stroke="#FBF6EA" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="50" cy="50" r="3" fill="#E9614F"/>
+          </svg>
+        </div>
+      </div>
+      <div class="col-text" style="order:2">
+        <div class="eyebrow" style="color:var(--coral)">02 · Menyongsong Perubahan</div>
+        <h2 class="content-heading">SMA menuntut cara belajar yang lebih mandiri</h2>
+        <p class="content-body">Materi lebih luas, waktu belajar mandiri lebih banyak, dan kalian dituntut mengatur diri sendiri — bukan lagi selalu diarahkan langkah demi langkah seperti di SMP.</p>
+        <p class="content-body">Tiga hal yang akan sangat membantu: <strong>disiplin</strong> mengatur waktu, <strong>berani</strong> bertanya saat bingung, dan <strong>terbuka</strong> pada cara belajar baru yang mungkin belum pernah dicoba.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. QUIZ GAYA BELAJAR -->
+  <section class="slide light" data-index="3">
+    <div class="container quiz-shell">
+      <div class="quiz-card">
+        <div class="eyebrow" style="color:var(--coral)">03 · Kenali Dirimu</div>
+        <h2 class="content-heading" style="margin-bottom:6px;">Yuk, cari tahu gaya belajarmu</h2>
+        <p style="color:var(--slate); margin-top:8px;">Jawab 10 pertanyaan singkat berikut ini secara jujur, sesuai kebiasaanmu sehari-hari.</p>
+        <p style="color:var(--slate); opacity:0.65; font-size:0.8rem; margin-top:4px;">*Diadaptasi dari model VAK (Visual–Auditori–Kinestetik) oleh Barbe, Swassing &amp; Milone (1979).</p>
+
+        <div class="quiz-progress" id="quizProgress"></div>
+
+        <div class="quiz-question-wrap" id="quizQuestionWrap">
+          <div class="q-text" id="qText"></div>
+          <div class="q-options" id="qOptions"></div>
+        </div>
+
+        <div class="quiz-result" id="quizResult">
+          <span class="result-badge" id="resultBadge">Hasil Kamu</span>
+          <h3 class="result-title" id="resultTitle"></h3>
+          <p class="result-desc" id="resultDesc"></p>
+          <ul class="result-tips" id="resultTips"></ul>
+          <button class="retry-btn" id="retryBtn">Ulangi Kuis</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. TIPS FLIP CARDS -->
+  <section class="slide light" data-index="4">
+    <div class="container">
+      <div class="eyebrow" style="color:var(--coral)">04 · Bekal Praktis</div>
+      <h2 class="content-heading">5 kebiasaan kecil, dampak besar</h2>
+      <p class="tap-hint">Ketuk tiap kartu untuk melihat tips lengkapnya.</p>
+      <div class="tips-grid" id="tipsGrid"></div>
+    </div>
+  </section>
+
+  <!-- 6. MOTIVASI -->
+  <section class="slide dark" data-index="5">
+    <div class="container quote-wrap">
+      <div class="quote-mark">"</div>
+      <p class="quote-text">Ing ngarso sung tulodo, ing madyo mangun karso, tut wuri handayani.</p>
+      <div class="quote-author">Di depan memberi teladan, di tengah membangun semangat, di belakang memberi dorongan.</div>
+      <div class="quote-role">— Ki Hajar Dewantara, Bapak Pendidikan Indonesia</div>
+    </div>
+  </section>
+
+  <!-- 7. PENUTUP -->
+  <section class="slide light" data-index="6">
+    <div class="container closing-wrap">
+      <div class="eyebrow" style="color:var(--coral)">Selamat Datang</div>
+      <h2 class="closing-title">Selamat memulai perjalanan barumu.</h2>
+      <p class="closing-sub">Setiap siswa punya ritme belajarnya masing-masing. Yang terpenting adalah terus mencoba, terus bertanya, dan tidak takut salah.</p>
+      <div class="closing-credit">
+        <span class="name">Gr. La Ode Muhamad Rais Arifin, S.Pd</span>
+        <span class="role">Pemateri</span>
+        <span class="school">SMAN 17 Luwu Utara</span>
+      </div>
+    </div>
+  </section>
+
+  <button class="nav-btn prev" id="prevBtn" aria-label="Slide sebelumnya"><span class="arrow">‹</span> Kembali</button>
+  <button class="nav-btn next" id="nextBtn" aria-label="Slide berikutnya">Berikutnya <span class="arrow">›</span></button>
+  <nav class="dots" id="dots"></nav>
+</div>
+
+<script>
+(function(){
+  /* ---------------- FIT KANVAS 16:9 KE LAYAR ---------------- */
+  const deckEl = document.querySelector('.deck');
+  const STAGE_W = 1920, STAGE_H = 1080;
+  function fitStage(){
+    const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    deckEl.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fitStage);
+  window.addEventListener('orientationchange', fitStage);
+  fitStage();
+
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let current = 0;
+
+  /* ---------------- SUARA KLIK SAAT SLIDE BERGESER ---------------- */
+  let audioCtx = null;
+  function playClick(){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(720, t);
+      osc.frequency.exponentialRampToValueAtTime(280, t + 0.09);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    }catch(e){ /* audio tidak tersedia, abaikan */ }
+  }
+
+  const dotsWrap = document.getElementById('dots');
+  slides.forEach((_, i)=>{
+    const d = document.createElement('button');
+    d.className = 'dot' + (i===0 ? ' active' : '');
+    d.setAttribute('aria-label', 'Ke slide ' + (i+1));
+    d.addEventListener('click', ()=> goTo(i));
+    dotsWrap.appendChild(d);
+  });
+  const dots = Array.from(dotsWrap.children);
+
+  const progressFill = document.getElementById('progressFill');
+  const counter = document.getElementById('slideCounter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+
+  function updateUI(){
+    dots.forEach((d, idx)=> d.classList.toggle('active', idx===current));
+    progressFill.style.width = ((current+1)/total*100) + '%';
+    counter.textContent = pad(current+1) + ' / ' + pad(total);
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total-1;
+    deckEl.classList.toggle('on-dark', slides[current].classList.contains('dark'));
+  }
+
+  function goTo(i){
+    if(i < 0 || i >= total || i === current) return;
+    playClick();
+    slides[current].classList.remove('active');
+    current = i;
+    slides[current].classList.add('active');
+    updateUI();
+  }
+
+  prevBtn.addEventListener('click', ()=> goTo(current-1));
+  nextBtn.addEventListener('click', ()=> goTo(current+1));
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight') goTo(current+1);
+    if(e.key === 'ArrowLeft') goTo(current-1);
+  });
+  updateUI();
+
+  /* ---------------- QUIZ LOGIC ---------------- */
+  const questions = [
+    {
+      text: "Saat mendapat tugas baru, kamu paling suka...",
+      options: [
+        { label: "Melihat contoh atau gambar dulu", style: "visual" },
+        { label: "Mendengar penjelasan langsung dari guru", style: "auditori" },
+        { label: "Langsung mencoba mengerjakannya", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Saat belajar untuk ujian, kamu lebih suka...",
+      options: [
+        { label: "Membaca catatan & membuat mind map berwarna", style: "visual" },
+        { label: "Membaca catatan sambil bersuara atau berdiskusi", style: "auditori" },
+        { label: "Menulis ulang materi sambil bergerak", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Kamu paling mudah ingat sesuatu kalau...",
+      options: [
+        { label: "Pernah melihat diagram atau videonya", style: "visual" },
+        { label: "Pernah mendengar penjelasan atau lagu tentangnya", style: "auditori" },
+        { label: "Pernah mempraktikkannya sendiri", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Saat guru menjelaskan materi yang sulit, kamu berharap guru...",
+      options: [
+        { label: "Menulis poin penting atau menunjukkan gambar di papan", style: "visual" },
+        { label: "Menjelaskan runtut dengan kalimat & contoh lisan", style: "auditori" },
+        { label: "Memberi soal untuk langsung dicoba", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Ketika membaca buku pelajaran, kamu cenderung...",
+      options: [
+        { label: "Menandai kata kunci dengan warna berbeda", style: "visual" },
+        { label: "Membaca sambil bersuara pelan atau bergumam", style: "auditori" },
+        { label: "Sering berhenti, sulit duduk diam terlalu lama", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Saat mengerjakan soal yang rumit, kamu lebih suka...",
+      options: [
+        { label: "Melihat langkah penyelesaian dalam bentuk diagram", style: "visual" },
+        { label: "Mendengar penjelasan logika di balik caranya", style: "auditori" },
+        { label: "Mencoba-coba angka dan menghitung berulang kali", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Saat menghafal istilah atau kosakata baru, kamu biasanya...",
+      options: [
+        { label: "Membuat kartu bergambar (flashcard visual)", style: "visual" },
+        { label: "Mengucapkannya berulang-ulang dengan suara keras", style: "auditori" },
+        { label: "Menuliskannya berkali-kali dengan tangan sambil mengeja", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Di waktu luang, kegiatan yang paling menarik bagimu adalah...",
+      options: [
+        { label: "Menonton video, menggambar, atau melihat pameran", style: "visual" },
+        { label: "Mendengarkan musik, podcast, atau mengobrol", style: "auditori" },
+        { label: "Berolahraga, membuat kerajinan, atau bergerak aktif", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Saat presentasi kelompok, peran yang paling kamu nikmati adalah...",
+      options: [
+        { label: "Membuat slide, poster, atau infografis", style: "visual" },
+        { label: "Menjadi juru bicara yang menjelaskan ke audiens", style: "auditori" },
+        { label: "Menyiapkan alat peraga & mendemonstrasikan langsung", style: "kinestetik" }
+      ]
+    },
+    {
+      text: "Ketika mengingat jalan menuju suatu tempat, kamu mengandalkan...",
+      options: [
+        { label: "Bayangan rute dan penanda jalan yang terlihat", style: "visual" },
+        { label: "Arah atau instruksi lisan yang pernah didengar", style: "auditori" },
+        { label: "Insting tubuh dari pernah melewatinya langsung", style: "kinestetik" }
+      ]
+    }
+  ];
+
+  const results = {
+    visual: {
+      title: "Kamu Tipe Visual",
+      desc: "Kamu paling mudah memahami sesuatu lewat gambar, warna, dan diagram. Mata adalah pintu belajarmu.",
+      tips: ["Gunakan mind map & catatan berwarna", "Tonton video pembelajaran", "Ubah rumus/konsep jadi bagan sederhana"]
+    },
+    auditori: {
+      title: "Kamu Tipe Auditori",
+      desc: "Kamu paling mudah memahami sesuatu lewat suara — penjelasan, diskusi, atau bahkan lagu.",
+      tips: ["Belajar kelompok & berdiskusi", "Jelaskan ulang materi ke teman", "Rekam suara sendiri saat membaca catatan"]
+    },
+    kinestetik: {
+      title: "Kamu Tipe Kinestetik",
+      desc: "Kamu paling mudah memahami sesuatu lewat praktik langsung dan gerakan.",
+      tips: ["Praktikkan langsung tiap materi baru", "Gunakan alat peraga atau simulasi", "Belajar sambil sedikit bergerak/berjalan"]
+    }
+  };
+
+  let qIndex = 0;
+  const tally = { visual:0, auditori:0, kinestetik:0 };
+  const qTextEl = document.getElementById('qText');
+  const qOptionsEl = document.getElementById('qOptions');
+  const quizProgressWrap = document.getElementById('quizProgress');
+  questions.forEach(()=>{
+    const span = document.createElement('span');
+    quizProgressWrap.appendChild(span);
+  });
+  const quizProgress = quizProgressWrap.querySelectorAll('span');
+  const quizQuestionWrap = document.getElementById('quizQuestionWrap');
+  const quizResult = document.getElementById('quizResult');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultDesc = document.getElementById('resultDesc');
+  const resultTips = document.getElementById('resultTips');
+  const retryBtn = document.getElementById('retryBtn');
+
+  function renderQuestion(){
+    const q = questions[qIndex];
+    qTextEl.textContent = q.text;
+    qOptionsEl.innerHTML = '';
+    const letters = ['A','B','C'];
+    q.options.forEach((opt, i)=>{
+      const btn = document.createElement('button');
+      btn.className = 'q-opt';
+      btn.innerHTML = '<span class="tag">' + letters[i] + '</span>' + opt.label;
+      btn.addEventListener('click', ()=> answer(opt.style));
+      qOptionsEl.appendChild(btn);
+    });
+    quizProgress.forEach((s, i)=> s.classList.toggle('done', i < qIndex));
+  }
+
+  function answer(style){
+    tally[style]++;
+    qIndex++;
+    if(qIndex < questions.length){
+      renderQuestion();
+    } else {
+      quizProgress.forEach(s => s.classList.add('done'));
+      showResult();
+    }
+  }
+
+  function showResult(){
+    let top = 'visual';
+    Object.keys(tally).forEach(k=>{ if(tally[k] > tally[top]) top = k; });
+    const r = results[top];
+    resultTitle.textContent = r.title;
+    resultDesc.textContent = r.desc;
+    resultTips.innerHTML = '';
+    r.tips.forEach(t=>{
+      const li = document.createElement('li');
+      li.textContent = t;
+      resultTips.appendChild(li);
+    });
+    quizQuestionWrap.classList.add('hide');
+    quizResult.classList.add('show');
+  }
+
+  retryBtn.addEventListener('click', ()=>{
+    qIndex = 0;
+    tally.visual = 0; tally.auditori = 0; tally.kinestetik = 0;
+    quizResult.classList.remove('show');
+    quizQuestionWrap.classList.remove('hide');
+    renderQuestion();
+  });
+
+  renderQuestion();
+
+  /* ---------------- TIPS FLIP CARDS ---------------- */
+  const tips = [
+    { title: "Disiplin Waktu", back: "Buat jadwal belajar rutin, meski hanya 30 menit sehari. Konsistensi lebih penting daripada durasi." },
+    { title: "Aktif Bertanya", back: "Jangan malu bertanya saat bingung. Guru dan teman ada untuk membantu, bukan menilai." },
+    { title: "Catat dengan Kreatif", back: "Gunakan warna, diagram, atau singkatanmu sendiri agar catatan lebih mudah diingat." },
+    { title: "Belajar Bersama", back: "Diskusi kelompok membuka sudut pandang baru dan membuat materi sulit terasa ringan." },
+    { title: "Refleksi Diri", back: "Setiap akhir hari, tanyakan: apa yang sudah kupahami, dan apa yang masih perlu kupelajari lagi?" }
+  ];
+  const tipsGrid = document.getElementById('tipsGrid');
+  tips.forEach((t, i)=>{
+    const card = document.createElement('div');
+    card.className = 'flip-card';
+    card.innerHTML = `
+      <div class="flip-inner">
+        <div class="flip-face flip-front">
+          <span class="fnum">0${i+1}</span>
+          <span class="ftitle">${t.title}</span>
+        </div>
+        <div class="flip-face flip-back">
+          <span class="fback-label">Tips</span>
+          <p style="margin-top:8px;">${t.back}</p>
+        </div>
+      </div>`;
+    card.addEventListener('click', ()=> card.classList.toggle('flipped'));
+    tipsGrid.appendChild(card);
+  });
+})();
+</script>
+</body>
+</html>
